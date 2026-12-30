@@ -30,6 +30,8 @@ data:
   pin_memory: true
   normalization: imagenet
   download: true
+  memory_map: true               # Read images from disk; all 12 datasets need ~42 GB of RAM otherwise
+  cache_dir: null                # Where splits are unpacked (~42 GB for train+val); null = data_root
   two_view: false
   augmentation: none
   synthetic: false

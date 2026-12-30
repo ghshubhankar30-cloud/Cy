@@ -54,6 +54,8 @@ python train.py --config configs/smoke_2domain.yaml
 python train.py --config configs/experiment_resnet50.yaml
 ```
 
+This config sets `data.memory_map: true`, which unpacks each split to disk once and reads images on demand instead of loading ~42 GB into RAM. Allow ~29 GB for the downloads plus ~42 GB for the unpacked train and val splits; use `data.cache_dir` to put the unpacked files on a different drive (for example, when `data_root` is read-only).
+
 #### Reduced 64×64 run for Kaggle (single T4)
 ```powershell
 python train.py --config configs/kaggle_64px.yaml

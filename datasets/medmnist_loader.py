@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import os
+import shutil
+import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
 import torch
+from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 
 from datasets.registry import (
@@ -95,6 +100,71 @@ class _TargetFormatWrapper(Dataset):
         return img, _normalize_target_tensor(target, self.spec)
 
 
+class MemmapMedMNIST(Dataset):
+    """One MedMNIST split read image by image from uncompressed ``.npy`` files.
+
+    Files are opened on first access, so DataLoader workers started with ``spawn``
+    (Windows) receive only the paths rather than a pickled copy of every image.
+    """
+
+    def __init__(self, images_path: Path, labels_path: Path, transform=None) -> None:
+        self.images_path = Path(images_path)
+        self.labels = np.load(labels_path)
+        self.transform = transform
+        self._imgs = None
+
+    def __len__(self) -> int:
+        return len(self.labels)
+
+    def __getstate__(self) -> Dict:
+        return {**self.__dict__, "_imgs": None}
+
+    def __getitem__(self, idx: int):
+        if self._imgs is None:
+            self._imgs = np.load(self.images_path, mmap_mode="r")
+        img = Image.fromarray(np.array(self._imgs[idx])).convert("RGB")
+        if self.transform is not None:
+            img = self.transform(img)
+        return img, self.labels[idx].astype(int)
+
+
+def _extract_split(
+    spec: DatasetSpec,
+    split: str,
+    data_root: str,
+    image_size: int,
+    download: bool,
+    cache_dir: Optional[str],
+) -> Tuple[Path, Path]:
+    """Unpack one split of a MedMNIST ``.npz`` to ``.npy`` files without loading it."""
+    import medmnist
+
+    name = spec.medmnist_flag + ("" if image_size == 28 else f"_{image_size}")
+    out_dir = Path(cache_dir or data_root) / name
+    paths = [out_dir / f"{split}_images.npy", out_dir / f"{split}_labels.npy"]
+    missing = [p for p in paths if not p.exists()]
+    if not missing:
+        return paths[0], paths[1]
+
+    if download:
+        # Reuse MedMNIST's checksum-verified download without its in-memory load.
+        source = object.__new__(getattr(medmnist, spec.python_class))
+        source.info = medmnist.INFO[spec.medmnist_flag]
+        source.root = data_root
+        source.size_flag = "" if image_size == 28 else f"_{image_size}"
+        source.download()
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(Path(data_root) / f"{name}.npz") as archive:
+        for path in missing:
+            # Rename only when complete, so an interrupted run never leaves a partial file.
+            partial = path.with_name(path.name + ".part")
+            with archive.open(path.name) as src, open(partial, "wb") as dst:
+                shutil.copyfileobj(src, dst, 16 * 1024 * 1024)
+            os.replace(partial, path)
+    return paths[0], paths[1]
+
+
 def _create_medmnist_split(
     spec: DatasetSpec,
     split: str,
@@ -102,6 +172,8 @@ def _create_medmnist_split(
     image_size: int,
     transform,
     download: bool,
+    memory_map: bool = False,
+    cache_dir: Optional[str] = None,
 ) -> Dataset:
     import medmnist
 
@@ -111,6 +183,12 @@ def _create_medmnist_split(
     # MedMNIST raises RuntimeError if a custom root does not already exist.
     if download:
         Path(data_root).mkdir(parents=True, exist_ok=True)
+
+    if memory_map:
+        images_path, labels_path = _extract_split(
+            spec, split, data_root, image_size, download, cache_dir
+        )
+        return _TargetFormatWrapper(MemmapMedMNIST(images_path, labels_path, transform), spec)
 
     cls = getattr(medmnist, spec.python_class)
     kwargs = dict(
@@ -145,11 +223,16 @@ def build_domain_loaders(
     seed: int = 42,
     verify_metadata: bool = True,
     drop_last: bool = False,
+    memory_map: bool = False,
+    cache_dir: Optional[str] = None,
 ) -> Dict[str, DataLoader]:
     """Create one independent DataLoader per domain key.
 
     Never merges datasets or splits; each domain loader yields homogeneous batches
     belonging strictly to a single MedMNIST dataset.
+
+    ``memory_map=True`` reads images from disk on demand instead of holding every split in
+    RAM. Splits are unpacked once into ``cache_dir`` (default: ``data_root``).
     """
     domain_list = validate_domains(domains)
     is_train = split == "train"
@@ -184,6 +267,8 @@ def build_domain_loaders(
                 image_size=image_size,
                 transform=tf,
                 download=download,
+                memory_map=memory_map,
+                cache_dir=cache_dir,
             )
 
         gen = torch.Generator().manual_seed(seed + idx)

@@ -59,6 +59,8 @@ def main() -> None:
         augmentation="none",
         two_view=False,
         download=bool(data_cfg.get("download", True)),
+        memory_map=bool(data_cfg.get("memory_map", False)),
+        cache_dir=data_cfg.get("cache_dir"),
         synthetic=bool(args.synthetic or data_cfg.get("synthetic", False)),
         synthetic_samples_per_domain=int(data_cfg.get("synthetic_samples_per_domain", 16)),
         seed=int(cfg["experiment"].get("seed", 42)),
