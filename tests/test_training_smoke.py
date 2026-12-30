@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import torch
 
-from datasets.medmnist_loader import build_domain_loaders
-from datasets.registry import ALL_DOMAINS, verify_against_medmnist_info
+from datasets.medmnist_loader import _create_medmnist_split, build_domain_loaders
+from datasets.registry import ALL_DOMAINS, get_spec, verify_against_medmnist_info
 from evaluation.evaluate import evaluate_all_domains
 from models.student import CycliSTStudent
 from models.teacher import CycliSTTeacher
@@ -220,3 +220,29 @@ def test_full_12_domain_cyclic_smoke_and_evaluation(tmp_path: Path):
     assert "chest" in eval_out["per_domain"]
     assert "macro_auc" in eval_out["per_domain"]["chest"]["student"]
     assert "qwk" in eval_out["per_domain"]["retina"]["student"]
+
+
+def test_missing_data_root_is_created(tmp_path, monkeypatch):
+    """MedMNIST rejects a custom root that does not exist, as in a fresh clone."""
+    import medmnist
+
+    data_root = tmp_path / "data" / "medmnist"
+
+    class FakePneumoniaMNIST:
+        def __init__(self, root, **kwargs):
+            if not Path(root).is_dir():
+                raise RuntimeError("root directory does not exist")
+
+        def __len__(self):
+            return 0
+
+    monkeypatch.setattr(medmnist, "PneumoniaMNIST", FakePneumoniaMNIST)
+    _create_medmnist_split(
+        spec=get_spec("pneumonia"),
+        split="train",
+        data_root=str(data_root),
+        image_size=28,
+        transform=None,
+        download=True,
+    )
+    assert data_root.is_dir()

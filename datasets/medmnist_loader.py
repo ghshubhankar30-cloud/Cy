@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import torch
@@ -106,6 +107,10 @@ def _create_medmnist_split(
 
     if split not in {"train", "val", "test"}:
         raise ValueError(f"Invalid split {split!r}; expected 'train', 'val', or 'test'")
+
+    # MedMNIST raises RuntimeError if a custom root does not already exist.
+    if download:
+        Path(data_root).mkdir(parents=True, exist_ok=True)
 
     cls = getattr(medmnist, spec.python_class)
     kwargs = dict(
