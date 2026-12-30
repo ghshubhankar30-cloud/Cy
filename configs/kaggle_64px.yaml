@@ -1,0 +1,86 @@
+# Reduced 12-dataset CycliST configuration sized for a single Kaggle T4 session
+# Same model, losses and optimizer as experiment_resnet50.yaml, but with 64x64 images and
+# capped cycles. The 224px config needs ~42 GB of RAM for the images (Kaggle has 30 GB).
+# Results are NOT comparable with the 224x224 numbers in Table 8.1.
+
+experiment:
+  name: cyclist_resnet50_medmnist12_64px
+  seed: 42
+  output_dir: runs/cyclist_resnet50_medmnist12_64px
+  deterministic: true
+
+data:
+  data_root: ./data/medmnist
+  domains:
+    - path
+    - chest
+    - derma
+    - oct
+    - pneumonia
+    - retina
+    - breast
+    - blood
+    - organ_a
+    - organ_c
+    - organ_s
+    - tissue
+  image_size: 64
+  batch_size: 8
+  eval_batch_size: 128
+  num_workers: 2
+  pin_memory: true
+  normalization: imagenet
+  download: true
+  two_view: false
+  augmentation: none
+  synthetic: false
+  synthetic_samples_per_domain: 16
+
+model:
+  backbone: resnet50
+  pretrained: true
+  use_dsbn: true
+  use_teacher: true
+  feature_dim: 2048
+  projector_hidden_dim: 2048
+  projector_out_dim: 256
+  projector_use_bn: false
+  projector_activation: relu
+  head_input: projector          # Matches Fig. 8.2 & Blueprint §3.1/§3.4; set 'backbone' to ablate
+  binary_mode: two_logit_ce
+  ordinal_mode: cumulative_bce   # Preserves RetinaMNIST ordinal semantics; set 'ce' for 5-class alt
+
+losses:
+  consistency_type: normalized_mse
+  lambda_consistency: 1.0
+  multilabel_threshold: 0.5
+
+ema:
+  momentum: 0.99
+  schedule: constant
+  scope: backbone_only           # Thesis pp. 29-30 wording; set 'backbone_and_projector' to match blueprint
+  bn_buffer_policy: copy_active  # Provisional policy; options: copy_active | ema_active | none
+  bn_buffer_momentum: 0.99
+
+scheduler:
+  mode: round_robin_one_batch    # Provisional; try 'full_loader_per_domain' to match thesis epoch cycles
+  steps_per_domain: 50
+  cycles: 20
+  max_steps_per_cycle: 6000      # 500 batches per domain; uncapped would be ~248k steps per cycle
+
+optimizer:
+  name: adamw
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  lr_scheduler: none
+  grad_clip_norm: null
+  grad_accum_steps: 1
+
+training:
+  device: auto
+  mixed_precision: true
+  log_every_steps: 125           # Coprime with 12, so round-robin logging covers every domain
+  val_every_cycles: 1
+  eval_unfocused_trajectory: true
+  save_every_cycles: 1
+  primary_val_metric: mean_auc

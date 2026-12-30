@@ -54,6 +54,12 @@ python train.py --config configs/smoke_2domain.yaml
 python train.py --config configs/experiment_resnet50.yaml
 ```
 
+#### Reduced 64×64 run for Kaggle (single T4)
+```powershell
+python train.py --config configs/kaggle_64px.yaml
+```
+Uses 20 cycles of 6,000 steps (500 batches per domain per cycle). Results are not comparable with the 224×224 numbers in Table 8.1.
+
 ### 5. Resume training
 ```powershell
 python train.py --config configs/experiment_resnet50.yaml --resume runs/cyclist_resnet50_medmnist12/checkpoints/latest.pth
