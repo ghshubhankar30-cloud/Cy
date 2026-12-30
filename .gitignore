@@ -1,0 +1,29 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Datasets & training outputs
+data/
+runs/
+checkpoints/
+*.pth
+*.pt
+*.ckpt
+*.npz
+*.npy
+
+# Logs & local artifacts
+*.log
+*.jsonl
+.DS_Store
+Thumbs.db

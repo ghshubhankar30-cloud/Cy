@@ -1,0 +1,92 @@
+# Default CycliST MedMNIST configuration
+# Settings are tagged [THESIS] when grounded in Alberti (2026) Ch. 8 (pp. 28-33),
+# or [PROVISIONAL] when not specified by the thesis and chosen for reproducibility.
+
+experiment:
+  name: cyclist_resnet50_default
+  seed: 42
+  output_dir: runs/default
+  deterministic: true
+
+data:
+  data_root: ./data/medmnist
+  # [THESIS] All 12 MedMNIST 2D datasets, official train/val/test splits
+  domains:
+    - path
+    - chest
+    - derma
+    - oct
+    - pneumonia
+    - retina
+    - breast
+    - blood
+    - organ_a
+    - organ_c
+    - organ_s
+    - tissue
+  image_size: 224                # [PROVISIONAL] Official MedMNIST 224x224 size where available
+  batch_size: 8                  # [PROVISIONAL] Conservative default for 8 GB GPU (e.g. RTX 4060)
+  eval_batch_size: 32            # [PROVISIONAL]
+  num_workers: 2                 # [PROVISIONAL]
+  pin_memory: true               # [PROVISIONAL]
+  normalization: imagenet        # [PROVISIONAL] imagenet | half | none
+  download: true
+  two_view: false                # [PROVISIONAL] false = same input to student & teacher (baseline)
+  augmentation: none             # [PROVISIONAL] none | basic_flip (conservative until verified)
+  synthetic: false               # Set true for offline synthetic smoke tests
+  synthetic_samples_per_domain: 16
+
+model:
+  backbone: resnet50             # [THESIS] ResNet-50 backbone across all tasks
+  pretrained: true               # [PROVISIONAL] ImageNet-pretrained weights
+  use_dsbn: true                 # [THESIS] Domain-Specific Batch Normalization
+  use_teacher: true              # [THESIS] Student-teacher paradigm (false for ablations)
+  feature_dim: 2048              # Architecture-defined (ResNet-50 global pool)
+  projector_hidden_dim: 2048     # [PROVISIONAL]
+  projector_out_dim: 256         # [PROVISIONAL]
+  projector_use_bn: false        # [PROVISIONAL]
+  projector_activation: relu     # [PROVISIONAL]
+  head_input: projector          # [FIG 8.2 / BLUEPRINT] projector | backbone
+  binary_mode: two_logit_ce      # [PROVISIONAL] two_logit_ce | one_logit_bce
+  ordinal_mode: cumulative_bce   # [PROVISIONAL] cumulative_bce (CORAL-style) | ce (5-class benchmark)
+
+losses:
+  consistency_type: normalized_mse   # [PROVISIONAL] normalized_mse | cosine | mse | none
+  lambda_consistency: 1.0            # [PROVISIONAL] Smoke-test default; run sensitivity analysis
+  multilabel_threshold: 0.5          # [PROVISIONAL] Used for ChestMNIST macro-F1
+
+ema:
+  momentum: 0.99                 # [PROVISIONAL] Initial EMA decay alpha
+  schedule: constant             # [PROVISIONAL] constant | cosine
+  # [THESIS pp. 29-30] "EMA updates are restricted to shared backbone weights rather
+  # than modality-specific normalization layers."
+  # Options: backbone_only (thesis wording, default) | backbone_and_projector (blueprint)
+  scope: backbone_only
+  # [PROVISIONAL] Not stated in thesis:
+  # copy_active (blueprint default) | ema_active | none
+  bn_buffer_policy: copy_active
+  bn_buffer_momentum: 0.99       # Only used when bn_buffer_policy == ema_active
+
+scheduler:
+  # [PROVISIONAL] round_robin_one_batch | full_loader_per_domain | fixed_steps_per_domain
+  mode: round_robin_one_batch
+  steps_per_domain: 4            # Used when mode == fixed_steps_per_domain
+  cycles: 100                    # [THESIS Fig. 8.3] ~91-100 cycles shown in training dynamics
+  max_steps_per_cycle: null      # Optional cap for debugging
+
+optimizer:
+  name: adamw                    # [PROVISIONAL]
+  lr: 1.0e-4                     # [PROVISIONAL]
+  weight_decay: 1.0e-4           # [PROVISIONAL]
+  lr_scheduler: none             # [PROVISIONAL] none | cosine
+  grad_clip_norm: null           # [PROVISIONAL]
+  grad_accum_steps: 1            # [PROVISIONAL] Note: BN always observes micro-batch size
+
+training:
+  device: auto                   # auto | cuda | cpu
+  mixed_precision: true          # [PROVISIONAL] FP16 autocast + GradScaler on CUDA only
+  log_every_steps: 10
+  val_every_cycles: 1
+  eval_unfocused_trajectory: false  # Set true to record Fig. 8.3-style focused/unfocused val mAUC
+  save_every_cycles: 1
+  primary_val_metric: mean_auc   # Model selection on validation split ONLY
