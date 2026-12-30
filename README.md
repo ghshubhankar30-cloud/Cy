@@ -20,6 +20,8 @@ Reproducible PyTorch implementation of **CycliST** for the 12 MedMNIST 2D benchm
 - **Ablation Support**: Toggle `use_dsbn: false`, `use_teacher: false`, `lambda_consistency: 0.0`, or single-domain specialist baselines (`configs/ablation_specialist.yaml`).
 - **Checkpoint & Resume**: Saves student, teacher, optimizer, scaler, LR scheduler, cyclic scheduler state, full config, exact library versions, and RNG state.
 
+> **Continuing this project on another computer?** See [HANDOFF.md](HANDOFF.md) for the current status, one-command setup and how to pause and resume runs.
+
 ## Setup
 
 ```powershell
