@@ -1,6 +1,6 @@
 # Reduced 12-dataset CycliST configuration sized for a single Kaggle T4 session
 # Same model, losses and optimizer as experiment_resnet50.yaml, but with 64x64 images and
-# capped cycles. The 224px config needs ~42 GB of RAM for the images (Kaggle has 30 GB).
+# capped cycles. See kaggle_224px.yaml for the 224x224 version.
 # Results are NOT comparable with the 224x224 numbers in Table 8.1.
 
 experiment:

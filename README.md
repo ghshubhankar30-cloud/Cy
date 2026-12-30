@@ -54,13 +54,20 @@ python train.py --config configs/smoke_2domain.yaml
 python train.py --config configs/experiment_resnet50.yaml
 ```
 
-This config sets `data.memory_map: true`, which unpacks each split to disk once and reads images on demand instead of loading ~42 GB into RAM. Allow ~29 GB for the downloads plus ~42 GB for the unpacked train and val splits; use `data.cache_dir` to put the unpacked files on a different drive (for example, when `data_root` is read-only).
+This config sets `data.memory_map: true`, which unpacks each split to disk once and reads images on demand instead of loading ~42 GB into RAM. Allow ~30 GB for the downloads plus ~42 GB for the unpacked train and val splits; use `data.cache_dir` to put the unpacked files on a different drive (for example, when `data_root` is read-only).
 
 #### Reduced 64×64 run for Kaggle (single T4)
 ```powershell
 python train.py --config configs/kaggle_64px.yaml
 ```
 Uses 20 cycles of 6,000 steps (500 batches per domain per cycle). Results are not comparable with the 224×224 numbers in Table 8.1.
+
+#### Reduced 224×224 run for Kaggle (single T4)
+Attach the public dataset [`amirhoseinheidari/medmnist`](https://www.kaggle.com/datasets/amirhoseinheidari/medmnist) (all 12 files match the official MedMNIST checksums) to the notebook, then:
+```powershell
+python train.py --config configs/kaggle_224px.yaml
+```
+Uses the same 20 cycles of 6,000 steps, validating every second cycle. Images are unpacked to `/kaggle/temp` (~42 GB) at the start of each session, and checkpoints go to `/kaggle/working`. The shorter schedule means results are not directly comparable with Table 8.1.
 
 ### 5. Resume training
 ```powershell
